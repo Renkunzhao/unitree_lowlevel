@@ -161,6 +161,22 @@ public:
     return true;
   }
 
+  void logHardwareDiagnostics(CsvLogger& logger) const override {
+    std::scoped_lock lk(state_mtx_);
+    if (!has_state_) return;
+    logger.update("hw_power_v", static_cast<double>(lowstate_msg_.power_v));
+    logger.update("hw_power_a", static_cast<double>(lowstate_msg_.power_a));
+    logger.update("hw_bms_current_ma", static_cast<double>(lowstate_msg_.bms_state.current));
+    Eigen::VectorXd motor_temp(N_JOINTS);
+    Eigen::VectorXd motor_reserve0(N_JOINTS);
+    for (int i = 0; i < N_JOINTS; ++i) {
+      motor_temp[i] = static_cast<double>(lowstate_msg_.motor_state[i].temperature);
+      motor_reserve0[i] = static_cast<double>(lowstate_msg_.motor_state[i].reserve[0]);
+    }
+    logger.update("hw_motor_temp", motor_temp);
+    logger.update("hw_motor_reserve0", motor_reserve0);
+  }
+
 private:
   static void initLowCmdDefaults(unitree_go::msg::LowCmd& msg) {
     msg.head[0] = 0xFE;

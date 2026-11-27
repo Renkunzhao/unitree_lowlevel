@@ -248,4 +248,7 @@ void LowLevelController::log(){
   csvLogger.update("exec_freq", sim_timer_->exec_freq());
 
   real_state_.log("real_");
+  if (legged_adapter_) {
+    legged_adapter_->logHardwareDiagnostics(csvLogger);
+  }
 }

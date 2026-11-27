@@ -89,6 +89,7 @@ public:
   virtual void sendJointCmd(const JointCommand &joint_cmd) = 0;
   virtual bool getLeggedState(LeggedState &legged_state) = 0;
   virtual bool getGamePad(unitree::common::Gamepad &gamepad) = 0;
+  virtual void logHardwareDiagnostics(CsvLogger & /*logger*/) const {}
 
   void setLowStateInputStatisticsEnabled(bool enabled) {
     lowstate_stats_enabled_ = enabled;

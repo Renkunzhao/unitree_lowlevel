@@ -58,6 +58,7 @@ protected:
   VectorXd init_qBase;
 
   VectorXd tau_max_, kp_, kd_;
+  VectorXd fix_stand_q_, fix_stand_kp_, fix_stand_kd_;
 
   enum class RobotState : int {
       IDLE           = 0,

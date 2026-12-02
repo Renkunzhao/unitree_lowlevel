@@ -32,6 +32,13 @@ void LowLevelController::start(std::string config_file) {
   }
   kp_ = legged_base::yamlToEigenVec(node_["kp"]);
   kd_ = legged_base::yamlToEigenVec(node_["kd"]);
+  fix_stand_q_ = legged_base::yamlToEigenVec(node_["FixStand"]["q"]);
+  fix_stand_kp_ = node_["FixStand"]["kp"]
+                      ? legged_base::yamlToEigenVec(node_["FixStand"]["kp"])
+                      : kp_;
+  fix_stand_kd_ = node_["FixStand"]["kd"]
+                      ? legged_base::yamlToEigenVec(node_["FixStand"]["kd"])
+                      : kd_;
 
   // Load LeggedModel
   auto model_config_file = legged_base::getEnv("WORKSPACE") + "/" + node_["model_config_file"].as<std::string>();
@@ -182,8 +189,8 @@ void LowLevelController::update() {
 
   case RobotState::FixStand: {
     jnt_cmd_ = JointCommand::smoothInterp(motiontime_ / 500.,
-                       legged_base::yamlToEigenVec(node_["FixStand"]["q"]),
-                       init_state_.joint_pos(), kp_, kd_);
+                       fix_stand_q_,
+                       init_state_.joint_pos(), fix_stand_kp_, fix_stand_kd_);
 
     // L2 + A -> PreIDLE
     if (gamepad_.L2.pressed && gamepad_.A.on_press) {

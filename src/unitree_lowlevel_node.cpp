@@ -4,6 +4,7 @@
 
 #include "unitree_lowlevel/lowlevel_controller.h"
 #include <logger/CsvLogger.h>
+#include <unitree_lowlevel/csv_log_path.hpp>
 
 int main(int argc, char* argv[]) {
   rclcpp::init(argc, argv);
@@ -24,7 +25,12 @@ int main(int argc, char* argv[]) {
   YAML::Node configNode = YAML::LoadFile(configFile);
 
   std::string log_path;
-  log_path = legged_base::getEnv("WORKSPACE") + "/" + configNode["log_path"].as<std::string>() + "data.csv";
+  // One file per run (data_<YYYYMMDD_HHMMSS>_<config stem>.csv) instead of a fixed data.csv that every
+  // launch overwrote; see unitree_lowlevel/csv_log_path.hpp.
+  log_path = unitree_lowlevel::makeRunCsvPath(
+      legged_base::getEnv("WORKSPACE") + "/" + configNode["log_path"].as<std::string>(), configFile);
+  std::cout << "[CsvLogger] this run will be saved to " << log_path << " (written when the node exits)"
+            << std::endl;
 
   CsvLogger& csvLogger = CsvLogger::getInstance();
   csvLogger.setCsvPath(log_path);
@@ -40,6 +46,10 @@ int main(int argc, char* argv[]) {
   exec.spin();
 
   rclcpp::shutdown();
+  // Never overwrite an existing file (two runs started in the same second with the same config).
+  log_path = unitree_lowlevel::uniqueCsvPath(log_path);
+  csvLogger.setCsvPath(log_path);
   csvLogger.save();
+  unitree_lowlevel::updateLatestCsvLink(log_path);
   return 0;
 }

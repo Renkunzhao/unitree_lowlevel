@@ -56,7 +56,20 @@ fi
 
 # Build
 cd $PROJECT_DIR
-source /opt/ros/$ROS_DISTRO/setup.bash
+if [ "$ROS_DISTRO" = "foxy" ]; then
+    # Stock ROS 2 Foxy ships CycloneDDS 0.7 (no <Interfaces> XML support); build workspace
+    # cyclonedds without Foxy in LD_LIBRARY_PATH so idlc links against the workspace libddsc.
+    env -u LD_LIBRARY_PATH -u AMENT_PREFIX_PATH -u CMAKE_PREFIX_PATH \
+        colcon build --symlink-install --packages-select cyclonedds --cmake-args \
+            -DCMAKE_BUILD_TYPE=$BUILD_TYPE
+    source /opt/ros/$ROS_DISTRO/setup.bash
+    source install/setup.bash
+    colcon build --symlink-install --packages-select rmw_cyclonedds_cpp --cmake-args \
+        -DCMAKE_BUILD_TYPE=$BUILD_TYPE
+    source install/setup.bash
+else
+    source /opt/ros/$ROS_DISTRO/setup.bash
+fi
 colcon build --symlink-install --packages-up-to "${BUILD_PACKAGES[@]}" --cmake-args \
     -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
     -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \

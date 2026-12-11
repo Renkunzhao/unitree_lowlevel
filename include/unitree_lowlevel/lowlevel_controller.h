@@ -17,7 +17,10 @@ class LowLevelController : public rclcpp::Node {
 public:
   LowLevelController();
   ~LowLevelController() {
-      if (sim_timer_) sim_timer_->report();
+      if (sim_timer_) {
+          sim_timer_->stop_wall_timer();
+          sim_timer_->report();
+      }
   }
 
   void start(std::string config_file);

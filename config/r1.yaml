@@ -1,0 +1,63 @@
+robot: r1
+
+# Default 24-DOF R1 configuration (12 legs + 2 waist + 2x5 A5 arms, fixed head)
+model_config_file:
+  src/legged_base/config/r1_24dof-config.yaml
+
+log_path:
+  plot/data/
+
+ll_dt: 0.002
+use_sim_timer: false
+# Stick deadzone for continuous velocity control
+gamepad_dead_zone: 0.05
+statistics:
+  lowstate_input: true
+
+# Ankle control mode: 0 = PR (series pitch/roll), 1 = AB (parallel)
+mode_pr: 0
+
+# Sparse mapping from controller joint index -> unitree_hg LowCmd/LowState motor slot (0..34).
+# Unmapped slots are sent with mode=0 and zero gains/targets:
+#   24-DOF A5 (no head): [0..13, 15..19, 22..26]   | 26-DOF A5 (with head): [0..13, 15..19, 22..26, 29, 30]
+#   28-DOF A7 (no head): [0..13, 15..21, 22..28]   | 30-DOF A7 (with head): [0..13, 15..21, 22..28, 29, 30]
+joint_ids_map: [
+  0, 1, 2, 3, 4, 5,        # left leg:  hip_pitch, hip_roll, hip_yaw, knee, ankle_pitch, ankle_roll
+  6, 7, 8, 9, 10, 11,      # right leg: hip_pitch, hip_roll, hip_yaw, knee, ankle_pitch, ankle_roll
+  12, 13,                  # waist:     waist_roll, waist_yaw (slot 14 unused on R1)
+  15, 16, 17, 18, 19,      # left arm (A5):  shoulder_pitch, shoulder_roll, shoulder_yaw, elbow, wrist_roll
+  22, 23, 24, 25, 26       # right arm (A5): shoulder_pitch, shoulder_roll, shoulder_yaw, elbow, wrist_roll
+]
+
+kp: [
+  100.0, 100.0, 100.0, 100.0, 40.0, 40.0,
+  100.0, 100.0, 100.0, 100.0, 40.0, 40.0,
+  100.0, 100.0,
+  40.0,  40.0,  20.0,  20.0,  20.0,
+  40.0,  40.0,  20.0,  20.0,  20.0
+]
+kd: [
+  2.0, 2.0, 2.0, 2.0, 2.0, 2.0,
+  2.0, 2.0, 2.0, 2.0, 2.0, 2.0,
+  2.0, 2.0,
+  2.0, 2.0, 1.0, 1.0, 1.0,
+  2.0, 2.0, 1.0, 1.0, 1.0
+]
+
+FixStand:
+  q: [
+    -0.1, 0.0, 0.0, 0.3, -0.2, 0.0,
+    -0.1, 0.0, 0.0, 0.3, -0.2, 0.0,
+     0.0, 0.0,
+     0.35,  0.18, 0.0, 0.87, 0.0,
+     0.35, -0.18, 0.0, 0.87, 0.0
+  ]
+
+PreIDLE:
+  q: [
+    -0.1, 0.0, 0.0, 0.3, -0.2, 0.0,
+    -0.1, 0.0, 0.0, 0.3, -0.2, 0.0,
+     0.0, 0.0,
+     0.35,  0.18, 0.0, 0.87, 0.0,
+     0.35, -0.18, 0.0, 0.87, 0.0
+  ]

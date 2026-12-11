@@ -1,12 +1,15 @@
 #include "unitree_lowlevel/lowlevel_controller.h"
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <stdexcept>
 #include <string>
 #include <vector>
 #include <yaml-cpp/yaml.h>
 
+#include "unitree_lowlevel/adapter/r1_adapter.hpp"
 #include "unitree_lowlevel/adapter/go2_adapter.hpp"
 #include "unitree_lowlevel/adapter/g1_adapter.hpp"
 #include "unitree_lowlevel/legged_hal.hpp"
@@ -30,6 +33,22 @@ void LowLevelController::start(std::string config_file) {
   if (node_["enable_torque_clip"]) {
     enable_torque_clip_ = node_["enable_torque_clip"].as<bool>();
   }
+  if (node_["gamepad_dead_zone"]) {
+    const float dz = node_["gamepad_dead_zone"].as<float>();
+    if (!std::isfinite(dz) || dz < 0.0f || dz >= 1.0f) {
+      throw std::invalid_argument(
+          "[LowLevelController] gamepad_dead_zone must be finite and in [0.0, 1.0).");
+    }
+    gamepad_.dead_zone = dz;
+  }
+  if (node_["gamepad_smooth"]) {
+    const float sm = node_["gamepad_smooth"].as<float>();
+    if (!std::isfinite(sm) || sm <= 0.0f || sm > 1.0f) {
+      throw std::invalid_argument(
+          "[LowLevelController] gamepad_smooth must be finite and in (0.0, 1.0].");
+    }
+    gamepad_.smooth = sm;
+  }
   kp_ = legged_base::yamlToEigenVec(node_["kp"]);
   kd_ = legged_base::yamlToEigenVec(node_["kd"]);
   fix_stand_q_ = legged_base::yamlToEigenVec(node_["FixStand"]["q"]);
@@ -45,14 +64,35 @@ void LowLevelController::start(std::string config_file) {
   std::cout << "[LowLevelController] Load LeggedModel from " << model_config_file << std::endl;
   robot_model_.loadConfig(YAML::LoadFile(model_config_file));
 
+  const auto check_dof_vec = [this](const Eigen::VectorXd& vec, const char* name) {
+    if (static_cast<size_t>(vec.size()) != robot_model_.nJoints()) {
+      throw std::invalid_argument(
+          std::string("[LowLevelController] ") + name + " size (" +
+          std::to_string(vec.size()) + ") does not match model nJoints (" +
+          std::to_string(robot_model_.nJoints()) + ").");
+    }
+  };
+  check_dof_vec(kp_, "kp");
+  check_dof_vec(kd_, "kd");
+  check_dof_vec(fix_stand_q_, "FixStand.q");
+  check_dof_vec(fix_stand_kp_, "FixStand.kp");
+  check_dof_vec(fix_stand_kd_, "FixStand.kd");
+  if (node_["PreIDLE"] && node_["PreIDLE"]["q"]) {
+    check_dof_vec(legged_base::yamlToEigenVec(node_["PreIDLE"]["q"]), "PreIDLE.q");
+  }
+
   // Adapter selection: prefer explicit YAML, else infer from model DoF.
   const std::string robot = node_["robot"] ? node_["robot"].as<std::string>() : std::string("auto");
   if (robot == "g1") {
     legged_adapter_ = std::make_unique<G1Adapter>();
+  } else if (robot == "r1") {
+    legged_adapter_ = R1Adapter::fromYaml(node_, robot_model_.nJoints());
   } else if (robot == "go2") {
     legged_adapter_ = std::make_unique<Go2Adapter>();
   } else {
-    if (robot_model_.nJoints() > 12) {
+    if (robot_model_.nJoints() == 24 || robot_model_.nJoints() == 26) {
+      legged_adapter_ = R1Adapter::fromYaml(node_, robot_model_.nJoints());
+    } else if (robot_model_.nJoints() > 12) {
       legged_adapter_ = std::make_unique<G1Adapter>();
     } else {
       legged_adapter_ = std::make_unique<Go2Adapter>();

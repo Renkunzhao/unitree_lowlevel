@@ -19,47 +19,6 @@ class G1Adapter final : public ILeggedAdapter {
   enum ModePR { PR = 0, AB = 1 };
   enum ModeMachine { Dof23 = 4, Dof29 = 5, Dof27 = 6 };
 
-  typedef struct {
-    uint8_t mode;  // desired working mode
-    float q;       // desired angle (unit: radian)
-    float dq;      // desired velocity (unit: radian/second)
-    float tau;     // desired output torque (unit: N.m)
-    float Kp;      // desired position stiffness (unit: N.m/rad )
-    float Kd;      // desired velocity stiffness (unit: N.m/(rad/s) )
-    uint32_t reserve = 0;
-  } MotorCmd;  // motor control
-
-  typedef struct {
-    uint8_t modePr;
-    uint8_t modeMachine;
-    std::array<MotorCmd, 35> motorCmd;
-    std::array<uint32_t, 4> reserve;
-    uint32_t crc;
-  } LowCmd;
-
-  void get_crc(unitree_hg::msg::LowCmd &msg) {
-    LowCmd raw{};
-
-    raw.modePr = msg.mode_pr;
-    raw.modeMachine = msg.mode_machine;
-
-    for (int i = 0; i < 35; i++) {
-      raw.motorCmd[i].mode = msg.motor_cmd[i].mode;
-      raw.motorCmd[i].q = msg.motor_cmd[i].q;
-      raw.motorCmd[i].dq = msg.motor_cmd[i].dq;
-      raw.motorCmd[i].tau = msg.motor_cmd[i].tau;
-      raw.motorCmd[i].Kp = msg.motor_cmd[i].kp;
-      raw.motorCmd[i].Kd = msg.motor_cmd[i].kd;
-
-      raw.motorCmd[i].reserve = msg.motor_cmd[i].reserve;
-    }
-
-    memcpy(&raw.reserve[0], &msg.reserve[0], 4);
-
-    raw.crc = crc32_core((uint32_t *)&raw, (sizeof(LowCmd) >> 2) - 1);
-    msg.crc = raw.crc;
-  }
-
   enum JointIdx {
     WAIST_YAW = 12,
     WAIST_PITCH = 13,

@@ -83,8 +83,10 @@ void LowLevelController::start(std::string config_file) {
 
   // Adapter selection: prefer explicit YAML, else infer from model DoF.
   const std::string robot = node_["robot"] ? node_["robot"].as<std::string>() : std::string("auto");
+  const std::string g1_calibration = legged_base::getEnv("WORKSPACE") +
+                                     "/src/unitree_lowlevel/config/g1_calibration.yaml";
   if (robot == "g1") {
-    legged_adapter_ = std::make_unique<G1Adapter>();
+    legged_adapter_ = G1Adapter::fromCalibrationFile(g1_calibration);
   } else if (robot == "r1") {
     legged_adapter_ = R1Adapter::fromYaml(node_, robot_model_.nJoints());
   } else if (robot == "go2") {
@@ -93,7 +95,7 @@ void LowLevelController::start(std::string config_file) {
     if (robot_model_.nJoints() == 24 || robot_model_.nJoints() == 26) {
       legged_adapter_ = R1Adapter::fromYaml(node_, robot_model_.nJoints());
     } else if (robot_model_.nJoints() > 12) {
-      legged_adapter_ = std::make_unique<G1Adapter>();
+      legged_adapter_ = G1Adapter::fromCalibrationFile(g1_calibration);
     } else {
       legged_adapter_ = std::make_unique<Go2Adapter>();
     }

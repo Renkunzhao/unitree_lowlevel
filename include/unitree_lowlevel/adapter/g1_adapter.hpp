@@ -2,7 +2,14 @@
 #pragma once
 #include "unitree_lowlevel/legged_hal.hpp"
 
+#include <cmath>
+#include <filesystem>
+#include <iostream>
 #include <mutex>
+#include <stdexcept>
+#include <string>
+
+#include <yaml-cpp/yaml.h>
 
 #include <unitree_hg/msg/low_cmd.hpp>
 #include <unitree_hg/msg/low_state.hpp>
@@ -27,6 +34,35 @@ class G1Adapter final : public ILeggedAdapter {
 
 public:
   G1Adapter() {};
+  explicit G1Adapter(const Eigen::Quaterniond& imu_correction)
+      : imu_correction_(imu_correction.normalized()) {}
+
+  // The attitude reported by the pelvis IMU of a robot can be off by a constant angle. A
+  // calibration file on that robot corrects it for every policy. Without the file, as in
+  // simulation, nothing changes.
+  static std::unique_ptr<G1Adapter> fromCalibrationFile(const std::string& path) {
+    if (!std::filesystem::exists(path)) {
+      std::cout << "[G1Adapter] No calibration file, IMU attitude used as reported: " << path
+                << std::endl;
+      return std::make_unique<G1Adapter>();
+    }
+    const YAML::Node deg = YAML::LoadFile(path)["imu_correction_deg"];
+    const double roll = deg["roll"].as<double>();
+    const double pitch = deg["pitch"].as<double>();
+    if (!(std::abs(roll) <= 5.0 && std::abs(pitch) <= 5.0)) {
+      throw std::runtime_error("[G1Adapter] imu_correction_deg must stay within 5 deg: " + path);
+    }
+    std::cout << "[G1Adapter] IMU attitude corrected by roll " << roll << " deg, pitch " << pitch
+              << " deg, from " << path << std::endl;
+    return std::make_unique<G1Adapter>(imuCorrection(roll, pitch));
+  }
+
+  // Rotation from the true pelvis frame to the frame that the IMU reports: true = reported * this.
+  static Eigen::Quaterniond imuCorrection(double roll_deg, double pitch_deg) {
+    constexpr double kDeg = M_PI / 180.0;
+    return Eigen::AngleAxisd(pitch_deg * kDeg, Eigen::Vector3d::UnitY()) *
+           Eigen::AngleAxisd(roll_deg * kDeg, Eigen::Vector3d::UnitX());
+  }
 
   // Since G1 imu is installed on pelvis, this function calculates torso quaternion from it and waist joint angles.
   static Eigen::Quaternionf getTorsoQuatFromImuAndWaist(
@@ -105,7 +141,7 @@ private:
       sgn * lowstate_msg_.imu_state.quaternion[1],
       sgn * lowstate_msg_.imu_state.quaternion[2],
       sgn * lowstate_msg_.imu_state.quaternion[3]);
-    legged_state.setBaseRotationFromQuaternion(quat_wxyz);
+    legged_state.setBaseRotationFromQuaternion(quat_wxyz * imu_correction_);
 
     legged_state.setBaseAngularVelocityB(Eigen::Vector3d(
       lowstate_msg_.imu_state.gyroscope[0],
@@ -136,6 +172,7 @@ private:
   rclcpp::Subscription<unitree_hg::msg::LowState>::SharedPtr lowstate_sub_;
 
   unitree_hg::msg::LowState lowstate_msg_;
+  Eigen::Quaterniond imu_correction_ = Eigen::Quaterniond::Identity();
 
   mutable std::mutex state_mtx_;
   bool has_state_ = false;

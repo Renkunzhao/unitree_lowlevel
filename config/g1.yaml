@@ -26,6 +26,16 @@ kd: [
   0.9, 0.9, 0.9, 0.9, 0.9, 1.1, 1.1
 ]
 
+# Damping after the emergency stop (L2+B), in the order of kd. With 3 everywhere the legs give way
+# too easily; with 20 the knees hardly bend and the robot falls over like a plank, faster.
+estop_kd: [
+  8, 8, 5, 8, 3, 3,
+  8, 8, 5, 8, 3, 3,
+  5, 5, 5,
+  3, 3, 3, 3, 3, 3, 3,
+  3, 3, 3, 3, 3, 3, 3
+]
+
 FixStand:
   q: [ 
     -0.1, 0,0,0.3,-0.2,0,

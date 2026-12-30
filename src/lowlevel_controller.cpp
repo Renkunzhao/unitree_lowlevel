@@ -74,6 +74,12 @@ void LowLevelController::start(std::string config_file) {
   };
   check_dof_vec(kp_, "kp");
   check_dof_vec(kd_, "kd");
+  estop_kd_ = node_["estop_kd"] ? legged_base::yamlToEigenVec(node_["estop_kd"])
+                                : Eigen::VectorXd::Constant(robot_model_.nJoints(), 3.0);
+  check_dof_vec(estop_kd_, "estop_kd");
+  if (!estop_kd_.allFinite() || estop_kd_.minCoeff() < 0.0) {
+    throw std::invalid_argument("[LowLevelController] estop_kd must be finite and >= 0.");
+  }
   check_dof_vec(fix_stand_q_, "FixStand.q");
   check_dof_vec(fix_stand_kp_, "FixStand.kp");
   check_dof_vec(fix_stand_kd_, "FixStand.kd");
@@ -146,7 +152,7 @@ void LowLevelController::eStop() {
     jnt_cmd_.q[j] = 0;
     jnt_cmd_.dq[j]  = 0;
     jnt_cmd_.kp[j]  = 0;
-    jnt_cmd_.kd[j]  = 3.0;
+    jnt_cmd_.kd[j]  = estop_kd_[j];
     jnt_cmd_.tau[j]  = 0;
   }
 
